@@ -1,0 +1,40 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "dotabot"
+version = "1.0.0"
+description = "Discord-бот для Dota 2: сборы, статистика OpenDota, патчи и оверлей-подсказки"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "discord.py>=2.4,<3",
+    "aiohttp>=3.9",
+    "pydantic>=2.7",
+    "python-dotenv>=1.0",
+    "aiosqlite>=0.20",
+    "tzdata>=2024.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+    "pytest-cov>=5.0",
+]
+
+[tool.hatch.build.targets.wheel]
+only-include = ["bot", "services", "db", "models", "utils", "config.py"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = [
+    "ignore::DeprecationWarning:discord.*",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
