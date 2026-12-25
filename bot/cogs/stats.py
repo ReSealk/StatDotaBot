@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import io
 import logging
 import re
 import sqlite3
@@ -393,7 +394,18 @@ class StatsCog(commands.Cog):
         hero_names = await self._hero_names()
         item_names = await self._item_names()
         pages = build_match_pages(match, hero_names, item_names)
-        await self._send_pages(interaction, pages)
+        image_bytes = await asyncio.to_thread(render_match_image, match, hero_names, item_names)
+        filename = f"match_{match.match_id}.png"
+        # Картинка прикреплена к первому Embed и остаётся вложением сообщения,
+        # пока листаешь текстовые страницы отчёта кнопками ◀/▶.
+        pages[0].set_image(url=f"attachment://{filename}")
+        file = discord.File(io.BytesIO(image_bytes), filename=filename)
+        if len(pages) == 1:
+            await interaction.followup.send(embed=pages[0], file=file)
+            return
+        view = PaginatorView(pages, owner_id=interaction.user.id)
+        message = await interaction.followup.send(embed=pages[0], file=file, view=view)
+        view.message = message
 
     # ------------------------------------------------------------------
     # /stats recent

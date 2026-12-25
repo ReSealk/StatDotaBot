@@ -157,6 +157,56 @@ async def test_command_tree_error_handler_is_wired(bot) -> None:
     assert interaction.response.sent[0]["ephemeral"] is True
 
 
+async def test_stats_match_sends_png_and_paginated_menu(bot) -> None:
+    from tests.test_match_report import HERO_NAMES, ITEM_NAMES, _match
+
+    cog = bot.get_cog("StatsCog")
+    assert cog is not None
+
+    async def fake_get_match(match_id: int):
+        assert match_id == 9070284784
+        return _match()
+
+    async def fake_hero_names():
+        return HERO_NAMES
+
+    async def fake_item_names():
+        return ITEM_NAMES
+
+    bot.opendota.get_match = fake_get_match  # type: ignore[method-assign]
+    cog._hero_names = fake_hero_names  # type: ignore[method-assign]
+    cog._item_names = fake_item_names  # type: ignore[method-assign]
+
+    class FakeResponse:
+        def __init__(self) -> None:
+            self.deferred = False
+
+        async def defer(self) -> None:
+            self.deferred = True
+
+    class FakeFollowup:
+        def __init__(self) -> None:
+            self.sent: list[dict] = []
+
+        async def send(self, **kwargs):
+            self.sent.append(kwargs)
+            return SimpleNamespace(edit=lambda **_: None)
+
+    interaction = SimpleNamespace(
+        user=SimpleNamespace(id=111),
+        response=FakeResponse(),
+        followup=FakeFollowup(),
+    )
+    await cog.stats_match.callback(cog, interaction, 9070284784)  # type: ignore[arg-type]
+    assert interaction.response.deferred is True
+    assert len(interaction.followup.sent) == 1
+    sent = interaction.followup.sent[0]
+    assert sent["file"].filename == "match_9070284784.png"
+    assert sent["embed"].image.url == "attachment://match_9070284784.png"
+    assert sent["view"] is not None
+    assert len(sent["view"].pages) >= 2
+
+
 async def test_error_handler_rate_limit(bot) -> None:
     sent = await _run_error(bot, RateLimitExceeded("OpenDota", 90.4), done=True)
     assert len(sent) == 1
