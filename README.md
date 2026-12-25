@@ -59,7 +59,7 @@ cp .env.example .env
 python -m bot.main
 ```
 
-При первом запуске создаётся `data/dotabot.sqlite3` (путь настраивается `DATABASE_PATH`).
+При первом запуске создаётся `data/dotabot.sqlite3` (путь настраивается `DATABASE_PATH`). Относительный путь считается от корня проекта (где лежит `config.py`), поэтому база не зависит от текущего каталога запуска; `.env` тоже читается из корня проекта. Абсолютные пути используются как есть.
 
 ### Настройка Discord-приложения
 
@@ -86,7 +86,7 @@ python -m bot.main
 | `LLM_BASE_URL` | нет | `https://api.openai.com/v1` | Базовый URL API чат-комплишенов. |
 | `LLM_MODEL` | нет | `gpt-4o-mini` | Модель для суммаризации патчей. |
 | `DISCORD_GUILD_ID` | нет | — | Синхронизировать команды только в этом сервере (быстро). |
-| `DATABASE_PATH` | нет | `data/dotabot.sqlite3` | Файл SQLite. В Docker — `/app/data/dotabot.sqlite3`. |
+| `DATABASE_PATH` | нет | `data/dotabot.sqlite3` | Файл SQLite. Относительный путь считается от корня проекта, а не от CWD (регистрации `/register`, сборы и кэш всегда попадают в одну базу). В Docker — `/app/data/dotabot.sqlite3`. |
 | `TIMEZONE` | нет | `Europe/Moscow` | Часовой пояс для абсолютного времени в `/game at` и отображения дат. |
 | `LOG_LEVEL` | нет | `INFO` | Уровень логирования. |
 | `OPENDOTA_RPM`, `OPENDOTA_DAILY_LIMIT` | нет | зависят от ключа | Ручное переопределение лимитов OpenDota. |

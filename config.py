@@ -23,6 +23,7 @@ PROJECT_NAME = "DotaBot"
 USER_AGENT = "DotaBot/1.0 (Discord Dota 2 assistant; public APIs only)"
 DOTA2_APP_ID = 570
 
+PROJECT_ROOT = Path(__file__).resolve().parent
 DEFAULT_DATABASE_PATH = "data/dotabot.sqlite3"
 DEFAULT_TIMEZONE = "Europe/Moscow"
 DEFAULT_LOG_LEVEL = "INFO"
@@ -496,6 +497,18 @@ def _env_bool(env: Mapping[str, str], name: str, default: bool) -> bool:
     return raw.lower() in {"1", "true", "yes", "y", "on", "да"}
 
 
+def _resolve_database_path(raw: str) -> Path:
+    """Относительный путь к SQLite считается от корня проекта, а не от CWD.
+
+    Без этого запуск из подкаталога (например, `bot/`) создаёт отдельную
+    пустую базу, и сохранённые регистрации «теряются».
+    """
+    path = Path(raw).expanduser()
+    if path.is_absolute():
+        return path
+    return PROJECT_ROOT / path
+
+
 @dataclass(frozen=True, slots=True)
 class Settings:
     """Типизированные настройки приложения."""
@@ -565,7 +578,7 @@ class Settings:
         """Создаёт настройки из окружения (при необходимости подхватывая `.env`)."""
         if env is None:
             if load_env_file:
-                load_dotenv()
+                load_dotenv(PROJECT_ROOT / ".env")
             env = os.environ
 
         opendota_key = _env_value(env, "OPENDOTA_API_KEY")
@@ -592,7 +605,9 @@ class Settings:
             llm_model=_env_value(env, "LLM_MODEL") or DEFAULT_LLM_MODEL,
             steam_api_key=_env_value(env, "STEAM_API_KEY"),
             discord_guild_id=_env_int(env, "DISCORD_GUILD_ID", None),
-            database_path=Path(_env_value(env, "DATABASE_PATH") or DEFAULT_DATABASE_PATH),
+            database_path=_resolve_database_path(
+                _env_value(env, "DATABASE_PATH") or DEFAULT_DATABASE_PATH
+            ),
             timezone=timezone_name,
             log_level=(_env_value(env, "LOG_LEVEL") or DEFAULT_LOG_LEVEL).upper(),
             opendota_base_url=(

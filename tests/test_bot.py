@@ -183,6 +183,19 @@ async def test_error_handler_generic_and_nested(bot) -> None:
     assert sent2[0]["embed"].description == "Глубокая ошибка"
 
 
+def test_settings_resolves_relative_database_path() -> None:
+    from config import PROJECT_ROOT
+
+    relative = Settings.from_env(
+        {"DATABASE_PATH": "data/custom.sqlite3"}, load_env_file=False
+    )
+    assert relative.database_path == PROJECT_ROOT / "data/custom.sqlite3"
+    assert relative.database_path.is_absolute()
+
+    default = Settings.from_env({}, load_env_file=False)
+    assert default.database_path == PROJECT_ROOT / "data/dotabot.sqlite3"
+
+
 def test_settings_from_env_defaults_and_validation(tmp_path) -> None:
     settings = Settings.from_env(
         {"DATABASE_PATH": str(tmp_path / "x.sqlite3")}, load_env_file=False
