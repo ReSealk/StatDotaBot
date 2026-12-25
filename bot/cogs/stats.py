@@ -275,7 +275,10 @@ class StatsCog(commands.Cog):
                 self.bot.opendota.get_player_matches(account_id, int(matches)),
             )
         except NotFoundError as exc:
-            raise UserError(f"Игрок `{account_id}` не найден в OpenDota.") from exc
+            raise UserError(
+                f"Игрок `{account_id}` не найден в OpenDota: профиль Dota 2 скрыт "
+                "или ещё не проиндексирован. Привязка через `/register` при этом сохранена."
+            ) from exc
         stats = compute_player_stats(account_id, match_list)
         hero_names = await self._hero_names()
         embed = self._player_embed(profile, account_id, stats, hero_names)

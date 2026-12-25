@@ -141,12 +141,84 @@ async def test_resolve_identifier_numeric() -> None:
     assert http.calls == []
 
 
-async def test_resolve_identifier_profile_not_found() -> None:
+async def test_resolve_identifier_profile_not_found_without_steam_key() -> None:
     opendota = FakeOpenDota(profile_error=NotFoundError("OpenDota", "not found", status=404))
     service = _service(FakeHttp(), opendota)
     with pytest.raises(UserError) as exc_info:
         await service.resolve_identifier(str(ACCOUNT_ID))
     assert "не найден" in str(exc_info.value)
+
+
+async def test_resolve_identifier_profile_not_found_falls_back_to_steam_summary() -> None:
+    http = FakeHttp(
+        {
+            "/ISteamUser/GetPlayerSummaries/v2/": {
+                "response": {
+                    "players": [
+                        {
+                            "steamid": STEAM_ID64,
+                            "personaname": "VinnyBLive",
+                            "profileurl": "https://steamcommunity.com/id/Friends/",
+                            "avatarfull": "https://example.com/avatar.jpg",
+                            "communityvisibilitystate": 1,
+                        }
+                    ]
+                }
+            }
+        }
+    )
+    opendota = FakeOpenDota(profile_error=NotFoundError("OpenDota", "not found", status=404))
+    service = _service(http, opendota, api_key="steam-secret")
+    resolved = await service.resolve_identifier(STEAM_ID64)
+    assert resolved.account_id == ACCOUNT_ID
+    assert resolved.steam_id64 == STEAM_ID64
+    assert resolved.persona_name == "VinnyBLive"
+    assert resolved.rank_tier is None
+    assert resolved.profile_url == "https://steamcommunity.com/id/Friends/"
+    assert resolved.avatar_url == "https://example.com/avatar.jpg"
+    path, params = http.calls[0]
+    assert path == "/ISteamUser/GetPlayerSummaries/v2/"
+    assert params == {"key": "steam-secret", "steamids": STEAM_ID64, "format": "json"}
+
+
+async def test_resolve_identifier_hidden_profile_falls_back_to_steam_summary() -> None:
+    http = FakeHttp(
+        {
+            "/ISteamUser/GetPlayerSummaries/v2/": {
+                "response": {"players": [{"steamid": STEAM_ID64, "personaname": "Hidden"}]}
+            }
+        }
+    )
+    opendota = FakeOpenDota(profile=PlayerProfile(profile=None))
+    service = _service(http, opendota, api_key="steam-secret")
+    resolved = await service.resolve_identifier(str(ACCOUNT_ID))
+    assert resolved.persona_name == "Hidden"
+    assert resolved.account_id == ACCOUNT_ID
+
+
+async def test_resolve_identifier_steam_summary_empty_raises() -> None:
+    http = FakeHttp({"/ISteamUser/GetPlayerSummaries/v2/": {"response": {"players": []}}})
+    opendota = FakeOpenDota(profile_error=NotFoundError("OpenDota", "not found", status=404))
+    service = _service(http, opendota, api_key="steam-secret")
+    with pytest.raises(UserError) as exc_info:
+        await service.resolve_identifier(str(ACCOUNT_ID))
+    assert "не найден" in str(exc_info.value)
+
+
+async def test_resolve_vanity_private_profile_via_steam_api() -> None:
+    http = FakeHttp(
+        {
+            "/ISteamUser/ResolveVanityURL/v1/": {"response": {"success": 1, "steamid": STEAM_ID64}},
+            "/ISteamUser/GetPlayerSummaries/v2/": {
+                "response": {"players": [{"steamid": STEAM_ID64, "personaname": "VinnyBLive"}]}
+            },
+        }
+    )
+    opendota = FakeOpenDota(profile_error=NotFoundError("OpenDota", "not found", status=404))
+    service = _service(http, opendota, api_key="steam-secret")
+    resolved = await service.resolve_identifier("Friends")
+    assert resolved.account_id == ACCOUNT_ID
+    assert resolved.persona_name == "VinnyBLive"
 
 
 async def test_resolve_identifier_hidden_profile() -> None:

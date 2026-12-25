@@ -28,6 +28,7 @@ logger = logging.getLogger(__name__)
 
 _STEAM_NEWS_PATH = "/ISteamNews/GetNewsForApp/v2/"
 _STEAM_RESOLVE_VANITY_PATH = "/ISteamUser/ResolveVanityURL/v1/"
+_STEAM_PLAYER_SUMMARIES_PATH = "/ISteamUser/GetPlayerSummaries/v2/"
 _VANITY_RE = re.compile(r"^[A-Za-z0-9_-]{2,64}$")
 _PATCH_TITLE_RE = re.compile(r"\b(?:patch|gameplay|balance|update)\b", re.IGNORECASE)
 _PATCH_VERSION_RE = re.compile(r"(?<![\d.])(\d+\.\d+[a-z]?)(?![\d.])", re.IGNORECASE)
@@ -287,15 +288,65 @@ class SteamService:
             "Укажите account_id или SteamID64 явно (или добавьте STEAM_API_KEY)."
         )
 
+    async def _fetch_steam_summary(self, steam_id64: str) -> ResolvedSteam | None:
+        """Профиль из Steam Web API (GetPlayerSummaries), если OpenDota не знает игрока.
+
+        Закрытый профиль Steam (`communityvisibilitystate != 3`) часто отсутствует
+        в OpenDota (404), но Steam API всё равно возвращает ник, аватар и ссылку.
+        """
+        if not self._api_key:
+            return None
+        try:
+            data = await self._http.get_json(
+                _STEAM_PLAYER_SUMMARIES_PATH,
+                params={"key": self._api_key, "steamids": steam_id64, "format": "json"},
+            )
+        except ExternalAPIError as exc:
+            logger.warning("GetPlayerSummaries недоступен для %s: %s", steam_id64, exc)
+            return None
+        response = data.get("response") if isinstance(data, dict) else None
+        players = response.get("players") if isinstance(response, dict) else None
+        if not isinstance(players, list) or not players:
+            return None
+        player = players[0]
+        if not isinstance(player, dict):
+            return None
+        steamid = str(player.get("steamid") or steam_id64)
+        try:
+            account_id, parsed_steam_id64 = _account_id_from_numeric(steamid)
+        except UserError:
+            return None
+        persona = player.get("personaname")
+        return ResolvedSteam(
+            account_id=account_id,
+            steam_id64=parsed_steam_id64,
+            persona_name=str(persona) if persona else f"Player {account_id}",
+            profile_url=player.get("profileurl") or None,
+            avatar_url=player.get("avatarfull") or None,
+            rank_tier=None,
+        )
+
     async def _fetch_profile(self, account_id: int, fallback_steam_id64: str) -> ResolvedSteam:
         try:
             profile = await self._opendota.get_player(account_id)
         except NotFoundError as exc:
+            steam_summary = await self._fetch_steam_summary(fallback_steam_id64)
+            if steam_summary is not None:
+                logger.info(
+                    "Аккаунт %s отсутствует в OpenDota — регистрирую по данным Steam API",
+                    account_id,
+                )
+                return steam_summary
             raise UserError(
                 f"Игрок со Steam account_id `{account_id}` не найден в OpenDota. "
-                "Проверьте ID или откройте профиль Dota 2 в клиенте."
+                "Возможно, профиль Dota 2 скрыт или ещё не проиндексирован: "
+                "откройте его в клиенте и повторите попытку. "
+                "Также проверьте SteamID64/account_id."
             ) from exc
         if profile.profile is None:
+            steam_summary = await self._fetch_steam_summary(fallback_steam_id64)
+            if steam_summary is not None:
+                return steam_summary
             raise UserError(
                 f"OpenDota не отдал профиль для account_id `{account_id}`. "
                 "Возможно, профиль скрыт или ещё не индексирован."
