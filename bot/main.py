@@ -51,6 +51,9 @@ class DotaBot(commands.Bot):
         )
         self.settings = settings
         self._ready_logged = False
+        # В discord.py 2.x CommandTree.on_error по умолчанию только пишет
+        # трейсбек в лог и не вызывает on_app_command_error на боте.
+        self.tree.on_error = self.on_app_command_error
         # Инициализируются в setup_hook (позже нужны для close()).
         self.db: Database | None = None
         self.registrations: RegistrationRepository | None = None

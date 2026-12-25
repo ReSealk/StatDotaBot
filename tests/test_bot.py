@@ -148,6 +148,15 @@ async def test_error_handler_user_error(bot) -> None:
     assert sent[0]["ephemeral"] is True
 
 
+async def test_command_tree_error_handler_is_wired(bot) -> None:
+    """Ошибки слэш-команд должны доходить до on_app_command_error, а не тонуть в логе."""
+    interaction = _interaction()
+    await bot.tree.on_error(interaction, UserError("Не зарегистрирован"))  # type: ignore[arg-type]
+    assert len(interaction.response.sent) == 1
+    assert interaction.response.sent[0]["embed"].description == "Не зарегистрирован"
+    assert interaction.response.sent[0]["ephemeral"] is True
+
+
 async def test_error_handler_rate_limit(bot) -> None:
     sent = await _run_error(bot, RateLimitExceeded("OpenDota", 90.4), done=True)
     assert len(sent) == 1
