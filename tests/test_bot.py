@@ -80,6 +80,7 @@ async def test_command_tree_structure(bot) -> None:
     }
     assert group_map("stats") == {
         "player": ["steam_id", "user", "matches"],
+        "recent": ["user", "matches"],
         "hero": ["hero_name"],
         "match": ["match_id"],
         "compare": ["user1", "user2", "matches"],

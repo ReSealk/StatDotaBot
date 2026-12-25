@@ -185,7 +185,7 @@ TIMER_SCHEDULE_SECTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
 
 # Статистика / драфт / предметы
 MAX_RECENT_MATCHES = 20
-DEFAULT_RECENT_MATCHES = 10
+DEFAULT_RECENT_MATCHES = 20
 DEFAULT_HERO_STATS_MATCHES = 20
 TOP_HEROES_LIMIT = 3
 MIN_HERO_MATCHUP_GAMES = 20
@@ -364,6 +364,87 @@ EMBED_COLOR_TIMERS = 0x1ABC9C
 EMBED_FIELD_VALUE_LIMIT = 1024
 EMBED_DESCRIPTION_LIMIT = 4096
 EMBED_MAX_FIELDS = 25
+MATCH_REPORT_TEXT_PAGE_LIMIT = 3800
+RECENT_MATCHES_PER_EMBED = 10
+
+# Расшифровки числовых кодов OpenDota для отчёта по матчу
+GAME_MODE_LABELS: dict[int, str] = {
+    0: "Unknown",
+    1: "All Pick",
+    2: "Captains Mode",
+    3: "Random Draft",
+    4: "Single Draft",
+    5: "All Random",
+    6: "Intro",
+    7: "Diretide",
+    8: "Reverse Captains Mode",
+    9: "The Greeviling",
+    10: "Tutorial",
+    11: "Mid Only",
+    12: "Least Played",
+    13: "Limited Heroes",
+    14: "Compendium Matchmaking",
+    15: "Custom",
+    16: "Captains Draft",
+    17: "Balanced Draft",
+    18: "Ability Draft",
+    19: "Event",
+    20: "All Random Deathmatch",
+    21: "1v1 Mid",
+    22: "All Draft",
+    23: "Turbo",
+    24: "Mutation",
+    25: "Coaches",
+}
+LOBBY_TYPE_LABELS: dict[int, str] = {
+    0: "Normal",
+    1: "Practice",
+    2: "Tournament",
+    3: "Tutorial",
+    4: "Co-op vs Bots",
+    5: "Team Match",
+    6: "Solo Queue",
+    7: "Ranked",
+    8: "1v1 Mid",
+    9: "Battle Cup",
+    12: "New Player",
+}
+REGION_LABELS: dict[int, str] = {
+    1: "US West",
+    2: "US East",
+    3: "Europe",
+    4: "Sweden",
+    5: "Russia",
+    6: "Finland",
+    7: "Korea",
+    8: "Stockholm",
+    9: "Austria",
+    10: "Brazil",
+    11: "South Africa",
+    12: "China",
+    13: "Chile",
+    14: "Peru",
+    15: "India",
+    16: "Spain",
+}
+LANE_ROLE_LABELS: dict[int, str] = {
+    1: "Safe",
+    2: "Mid",
+    3: "Off",
+    4: "Jungle",
+}
+RUNE_LABELS: dict[int, str] = {
+    1: "Double Damage",
+    2: "Haste",
+    3: "Illusion",
+    4: "Invisibility",
+    5: "Regeneration",
+    6: "Bounty",
+    7: "Arcane",
+    8: "Water",
+}
+DOTA_SIDE_RADIANT = "Radiant"
+DOTA_SIDE_DIRE = "Dire"
 
 # Сообщения об ошибках
 MSG_GENERIC_ERROR = (

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 
@@ -49,7 +51,8 @@ class PlayerProfile(OpenDotaModel):
 
 
 class PlayerMatch(OpenDotaModel):
-    """Краткая информация о матче игрока из `GET /players/{id}/matches`."""
+    """Краткая информация о матче игрока из `GET /players/{id}/matches`
+    и `GET /players/{id}/recentMatches`."""
 
     match_id: int
     hero_id: int = 0
@@ -67,6 +70,18 @@ class PlayerMatch(OpenDotaModel):
     xp_per_min: int | None = None
     gold_per_min: int | None = None
     hero_variant: int | None = None
+    # Дополнительные поля, которые OpenDota отдаёт в recentMatches
+    hero_damage: int | None = None
+    tower_damage: int | None = None
+    hero_healing: int | None = None
+    last_hits: int | None = None
+    lane: int | None = None
+    lane_role: int | None = None
+    is_roaming: bool | None = None
+    cluster: int | None = None
+    leaver_status: int | None = None
+    party_size: int | None = None
+    version: int | None = None
 
     @property
     def is_win(self) -> bool:
@@ -146,6 +161,71 @@ class ItemPopularity(OpenDotaModel):
         return result
 
 
+class PickBan(OpenDotaModel):
+    """Пик или бан в драфте матча (`picks_bans`)."""
+
+    is_pick: bool = True
+    hero_id: int = 0
+    team: int = 0
+    order: int = 0
+
+
+class Objective(OpenDotaModel):
+    """Событие матча из `objectives`: башни, Рошан, курьеры, аегис и т.п."""
+
+    time: int = 0
+    type: str = ""
+    team: int | None = None
+    unit: str | None = None
+    key: str | None = None
+    slot: int | None = None
+    player_slot: int | None = None
+    value: int | None = None
+    killer: int | None = None
+
+
+class TeamfightPlayer(OpenDotaModel):
+    """Вклад игрока в командную драку (`teamfights[].players[]`)."""
+
+    deaths: int = 0
+    buybacks: int = 0
+    damage: int = 0
+    healing: int = 0
+    gold_delta: int = 0
+    xp_delta: int = 0
+    ability_uses: dict[str, int] = Field(default_factory=dict)
+    item_uses: dict[str, int] = Field(default_factory=dict)
+    killed: dict[str, int] = Field(default_factory=dict)
+
+
+class Teamfight(OpenDotaModel):
+    """Командная драка из `teamfights`."""
+
+    start: int = 0
+    end: int = 0
+    last_death: int = 0
+    deaths: int = 0
+    players: list[TeamfightPlayer] = Field(default_factory=list)
+
+
+class ChatEvent(OpenDotaModel):
+    """Сообщение чата/колеса чата из `chat`."""
+
+    time: int = 0
+    type: str = "chat"
+    key: str = ""
+    slot: int | None = None
+    player_slot: int | None = None
+
+
+class LeagueInfo(OpenDotaModel):
+    """Турнир матча (`league`)."""
+
+    leagueid: int | None = None
+    name: str = ""
+    tier: str | None = None
+
+
 class MatchPlayer(OpenDotaModel):
     """Игрок в детальной сводке матча `GET /matches/{id}`."""
 
@@ -153,14 +233,68 @@ class MatchPlayer(OpenDotaModel):
     player_slot: int = 0
     hero_id: int = 0
     personaname: str = "Anonymous"
+    name: str | None = None
     kills: int = 0
     deaths: int = 0
     assists: int = 0
     net_worth: int = 0
+    total_gold: int = 0
+    total_xp: int = 0
+    gold: int = 0
+    gold_spent: int = 0
     gold_per_min: int = 0
     xp_per_min: int = 0
     last_hits: int = 0
+    denies: int = 0
     level: int = 0
+    actions_per_min: int | None = None
+    hero_damage: int | None = None
+    tower_damage: int | None = None
+    hero_healing: int | None = None
+    damage_taken: dict[str, float] | None = None
+    obs_placed: int | None = None
+    sen_placed: int | None = None
+    observers_placed: int | None = None
+    observer_uses: int | None = None
+    sentry_uses: int | None = None
+    camps_stacked: int | None = None
+    creeps_stacked: int | None = None
+    runes: dict[str, int] | None = None
+    lane: int | None = None
+    lane_role: int | None = None
+    lane_efficiency_pct: float | None = None
+    is_roaming: bool | None = None
+    teamfight_participation: float | None = None
+    stuns: float | None = None
+    buyback_count: int | None = None
+    kill_streaks: dict[str, int] | None = None
+    multi_kills: dict[str, int] | None = None
+    roshan_kills: int | None = None
+    tower_kills: int | None = None
+    firstblood_claimed: int | None = None
+    aghanims_scepter: int | None = None
+    aghanims_shard: int | None = None
+    moonshard: int | None = None
+    pings: int | None = None
+    kills_per_min: float | None = None
+    max_hero_hit: dict[str, Any] | None = None
+    item_0: int = 0
+    item_1: int = 0
+    item_2: int = 0
+    item_3: int = 0
+    item_4: int = 0
+    item_5: int = 0
+    backpack_0: int = 0
+    backpack_1: int = 0
+    backpack_2: int = 0
+    item_neutral: int = 0
+    item_neutral2: int | None = None
+    ability_upgrades_arr: list[int] | None = None
+    neutral_item_history: list[dict[str, Any]] | None = None
+    randomed: bool | None = None
+    rank_tier: int | None = None
+    party_size: int | None = None
+    leaver_status: int | None = None
 
     @property
     def is_radiant(self) -> bool:
@@ -172,7 +306,7 @@ class MatchPlayer(OpenDotaModel):
 
 
 class MatchDetail(OpenDotaModel):
-    """Ответ `GET /matches/{match_id}` (только нужные поля)."""
+    """Ответ `GET /matches/{match_id}` со всеми основными данными OpenDota."""
 
     match_id: int
     radiant_win: bool | None = None
@@ -187,6 +321,30 @@ class MatchDetail(OpenDotaModel):
     radiant_name: str | None = None
     dire_name: str | None = None
     players: list[MatchPlayer] = Field(default_factory=list)
+    first_blood_time: int | None = None
+    human_players: int | None = None
+    engine: int | None = None
+    pre_game_duration: int | None = None
+    radiant_team_id: int | None = None
+    dire_team_id: int | None = None
+    league: LeagueInfo | None = None
+    series_id: int | None = None
+    series_type: int | None = None
+    comeback: int | None = None
+    stomp: int | None = None
+    radiant_gold_adv: list[int] | None = None
+    radiant_xp_adv: list[int] | None = None
+    picks_bans: list[PickBan] | None = None
+    objectives: list[Objective] | None = None
+    teamfights: list[Teamfight] | None = None
+    chat: list[ChatEvent] | None = None
+    draft_timings: list[dict[str, Any]] | None = None
+    pauses: list[dict[str, Any]] | None = None
+    cluster: int | None = None
+    version: int | None = None
+    replay_url: str | None = None
+    radiant_team_complete: int | None = None
+    dire_team_complete: int | None = None
 
     @property
     def winning_side(self) -> str:

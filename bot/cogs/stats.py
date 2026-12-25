@@ -15,11 +15,12 @@ from discord.ext import commands
 from config import (
     DEFAULT_RECENT_MATCHES,
     EMBED_COLOR_STATS,
-    EMBED_FIELD_VALUE_LIMIT,
     MAX_RECENT_MATCHES,
     TOP_HEROES_LIMIT,
 )
-from models.opendota import MatchPlayer, PlayerProfile
+from bot.match_report import build_match_pages, build_recent_matches_pages
+from bot.pagination import PaginatorView
+from models.opendota import PlayerProfile
 from services.analytics import (
     PlayerStats,
     compute_player_stats,
@@ -29,10 +30,8 @@ from services.steam import parse_steam_numeric_id
 from utils.embeds import dota_embed, success_embed
 from utils.errors import ExternalAPIError, NotFoundError, UserError
 from utils.text import (
-    format_duration,
     format_percent,
     format_rank_tier,
-    truncate,
 )
 
 if TYPE_CHECKING:
@@ -184,6 +183,26 @@ class StatsCog(commands.Cog):
     @staticmethod
     def _hero_name(names: dict[int, str], hero_id: int) -> str:
         return names.get(hero_id, f"Герой #{hero_id}")
+
+    async def _item_names(self) -> dict[int, str]:
+        try:
+            items = await self.bot.opendota.get_items()
+            return {item_id: item.display_name for item_id, item in items.items()}
+        except ExternalAPIError:
+            logger.warning("Не удалось получить справочник предметов", exc_info=True)
+            return {}
+
+    async def _send_pages(
+        self,
+        interaction: discord.Interaction,
+        pages: list[discord.Embed],
+    ) -> None:
+        if len(pages) == 1:
+            await interaction.followup.send(embed=pages[0])
+            return
+        view = PaginatorView(pages, owner_id=interaction.user.id)
+        message = await interaction.followup.send(embed=pages[0], view=view)
+        view.message = message
 
     def _player_embed(
         self,
@@ -348,7 +367,10 @@ class StatsCog(commands.Cog):
     # /stats match
     # ------------------------------------------------------------------
 
-    @stats.command(name="match", description="Подробности матча Dota 2 по match_id")
+    @stats.command(
+        name="match",
+        description="Подробные данные матча по ID: драфт, APM и статистика каждого игрока, драки, цели",
+    )
     @app_commands.describe(match_id="ID матча из OpenDota / Dota 2 (например, 8123456789)")
     async def stats_match(self, interaction: discord.Interaction, match_id: int) -> None:
         if match_id <= 0:
@@ -359,34 +381,52 @@ class StatsCog(commands.Cog):
         except NotFoundError as exc:
             raise UserError(f"Матч `{match_id}` не найден в OpenDota.") from exc
         hero_names = await self._hero_names()
+        item_names = await self._item_names()
+        pages = build_match_pages(match, hero_names, item_names)
+        await self._send_pages(interaction, pages)
 
-        embed = discord.Embed(
-            title=f"⚔️ Матч {match.match_id}",
-            color=EMBED_COLOR_STATS,
-            url=_OPENDOTA_MATCH_URL.format(match_id=match.match_id),
-            description=(
-                f"**Radiant {match.radiant_score} — {match.dire_score} Dire**\n"
-                f"Победитель: **{match.winning_side}** · Длительность: **{format_duration(match.duration)}**"
-            ),
+    # ------------------------------------------------------------------
+    # /stats recent
+    # ------------------------------------------------------------------
+
+    @stats.command(
+        name="recent",
+        description="Последние 20 матчей зарегистрированного участника сервера и их данные",
+    )
+    @app_commands.describe(
+        user="Участник сервера, зарегистрированный через /register (по умолчанию — вы)",
+        matches=f"Сколько последних матчей показать (1–{MAX_RECENT_MATCHES})",
+    )
+    async def stats_recent(
+        self,
+        interaction: discord.Interaction,
+        user: discord.User | None = None,
+        matches: app_commands.Range[int, 1, MAX_RECENT_MATCHES] = MAX_RECENT_MATCHES,
+    ) -> None:
+        guild = interaction.guild
+        if guild is None:
+            raise UserError(
+                "Команда доступна только на сервере, где участник зарегистрирован через `/register`."
+            )
+        target = user or interaction.user
+        registration = await self.bot.registrations.get_by_discord(guild.id, target.id)
+        if registration is None:
+            raise UserError(
+                f"Пользователь {target.mention} не зарегистрирован на этом сервере. "
+                "Попросите его выполнить `/register <steam_id_or_vanity>`."
+            )
+        await interaction.response.defer()
+        match_list = await self.bot.opendota.get_recent_matches(registration.steam_account_id)
+        match_list = match_list[: int(matches)]
+        hero_names = await self._hero_names()
+        pages = build_recent_matches_pages(
+            display_name=target.display_name,
+            persona_name=registration.persona_name,
+            account_id=registration.steam_account_id,
+            matches=match_list,
+            hero_names=hero_names,
         )
-
-        def side_lines(players: list[MatchPlayer]) -> str:
-            lines: list[str] = []
-            for player in players:
-                hero = self._hero_name(hero_names, player.hero_id)
-                name = player.personaname or "Anonymous"
-                lines.append(
-                    f"**{hero}** — {name}: {player.kills}/{player.deaths}/{player.assists}, "
-                    f"NW {player.net_worth}, GPM {player.gold_per_min}/XPM {player.xp_per_min}"
-                )
-            return truncate("\n".join(lines), EMBED_FIELD_VALUE_LIMIT) if lines else "Нет данных"
-
-        radiant = [p for p in match.players if p.is_radiant]
-        dire = [p for p in match.players if not p.is_radiant]
-        embed.add_field(name=f"Radiant ({len(radiant)})", value=side_lines(radiant), inline=False)
-        embed.add_field(name=f"Dire ({len(dire)})", value=side_lines(dire), inline=False)
-        embed.set_footer(text="OpenDota · данные кэшируются 15 минут")
-        await interaction.followup.send(embed=embed)
+        await self._send_pages(interaction, pages)
 
     # ------------------------------------------------------------------
     # /stats compare

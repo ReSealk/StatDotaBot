@@ -21,6 +21,7 @@ from config import (
     CACHE_TTL_PLAYER_MATCHES,
     CACHE_TTL_PROFILE,
     CACHE_TTL_SEARCH,
+    MAX_RECENT_MATCHES,
     MAX_RETRY_WAIT_SECONDS,
 )
 from db.repositories.cache import CacheRepository
@@ -196,6 +197,19 @@ class OpenDotaService:
         )
         matches = self._validate_list(PlayerMatch, data, f"matches {account_id}")
         return matches[:limit]
+
+    async def get_recent_matches(self, account_id: int) -> list[PlayerMatch]:
+        """Последние 20 матчей с расширенной статистикой (`/recentMatches`).
+
+        В отличие от `/players/{id}/matches`, этот эндпоинт отдаёт GPM/XPM,
+        урон по героям/строениям, лечение, last hits, lane и party_size.
+        """
+        data = await self._cached_get_json(
+            f"/players/{account_id}/recentMatches",
+            ttl_seconds=CACHE_TTL_PLAYER_MATCHES,
+        )
+        matches = self._validate_list(PlayerMatch, data, f"recent matches {account_id}")
+        return matches[:MAX_RECENT_MATCHES]
 
     async def get_hero_matchups(self, hero_id: int) -> list[HeroMatchup]:
         """Статистика героя против других героев (`GET /heroes/{id}/matchups`)."""
