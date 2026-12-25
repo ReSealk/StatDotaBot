@@ -16,10 +16,13 @@ from config import (
     DEFAULT_RECENT_MATCHES,
     EMBED_COLOR_STATS,
     MAX_RECENT_MATCHES,
+    RECENT_MATCHES_PER_EMBED,
     TOP_HEROES_LIMIT,
 )
+from bot.match_image import render_match_image
 from bot.match_report import build_match_pages, build_recent_matches_pages
 from bot.pagination import PaginatorView
+from bot.recent_view import RecentMatchesView
 from models.opendota import PlayerProfile
 from services.analytics import (
     PlayerStats,
@@ -203,6 +206,13 @@ class StatsCog(commands.Cog):
         view = PaginatorView(pages, owner_id=interaction.user.id)
         message = await interaction.followup.send(embed=pages[0], view=view)
         view.message = message
+
+    async def _render_match_png(self, match_id: int) -> bytes:
+        """Загружает матч из OpenDota и рисует PNG-карточку (в отдельном потоке)."""
+        match = await self.bot.opendota.get_match(match_id)
+        hero_names = await self._hero_names()
+        item_names = await self._item_names()
+        return await asyncio.to_thread(render_match_image, match, hero_names, item_names)
 
     def _player_embed(
         self,
@@ -426,7 +436,22 @@ class StatsCog(commands.Cog):
             matches=match_list,
             hero_names=hero_names,
         )
-        await self._send_pages(interaction, pages)
+        if not match_list:
+            await interaction.followup.send(embed=pages[0])
+            return
+        chunks = [
+            match_list[index : index + RECENT_MATCHES_PER_EMBED]
+            for index in range(0, len(match_list), RECENT_MATCHES_PER_EMBED)
+        ]
+        view = RecentMatchesView(
+            pages=pages,
+            match_chunks=chunks,
+            owner_id=interaction.user.id,
+            hero_names=hero_names,
+            load_image=self._render_match_png,
+        )
+        message = await interaction.followup.send(embed=pages[0], view=view)
+        view.message = message
 
     # ------------------------------------------------------------------
     # /stats compare

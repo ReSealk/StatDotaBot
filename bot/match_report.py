@@ -1000,7 +1000,7 @@ def build_recent_matches_pages(
         pages.append(embed)
     footer = (
         "OpenDota · /players/{id}/recentMatches · кэш 5 минут · "
-        "подробности по матчу: /stats match <match_id>".format(id=account_id)
+        "нажмите кнопку матча — PNG со статистикой всех игроков".format(id=account_id)
     )
     return _tag_pages(pages, footer)
 
