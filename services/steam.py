@@ -207,7 +207,14 @@ class SteamService:
 
         if "steamcommunity.com/" in value or value.startswith(("http://", "https://")):
             full_url = value if value.startswith(("http://", "https://")) else f"https://{value}"
-            parts = [part for part in urlsplit(full_url).path.split("/") if part]
+            parsed = urlsplit(full_url)
+            host = (parsed.hostname or "").lower()
+            if host not in {"steamcommunity.com", "www.steamcommunity.com"}:
+                raise UserError(
+                    "Ссылка должна вести на steamcommunity.com: "
+                    "`steamcommunity.com/id/<vanity>` или `steamcommunity.com/profiles/<SteamID64>`."
+                )
+            parts = [part for part in parsed.path.split("/") if part]
             if len(parts) < 2 or parts[0] not in {"id", "profiles"}:
                 raise UserError(
                     "Поддерживаются ссылки вида `steamcommunity.com/id/<vanity>` "

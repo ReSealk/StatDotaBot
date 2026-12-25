@@ -1,0 +1,21 @@
+services:
+  dotabot:
+    build: .
+    image: dotabot:latest
+    container_name: dotabot
+    restart: unless-stopped
+    init: true
+    env_file:
+      - .env
+    environment:
+      DATABASE_PATH: /app/data/dotabot.sqlite3
+    volumes:
+      - dotabot-data:/app/data
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  dotabot-data:
