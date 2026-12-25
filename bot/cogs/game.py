@@ -33,6 +33,7 @@ from config import (
 from models.game import Game, GameStatus
 from utils.embeds import error_embed, info_embed, success_embed, warning_embed
 from utils.errors import UserError
+from utils.permissions import is_admin
 from utils.text import format_discord_timestamp
 from utils.time_parser import TimeParseError, parse_time_spec
 
@@ -182,16 +183,7 @@ class GameCog(commands.Cog):
         return channel, guild.id
 
     def _is_admin_member(self, interaction: discord.Interaction) -> bool:
-        user = interaction.user
-        guild = interaction.guild
-        if not isinstance(user, discord.Member) or guild is None:
-            return False
-        if guild.owner_id == user.id or user.guild_permissions.administrator:
-            return True
-        role_id = self.bot.settings.admin_role_id
-        if role_id is None:
-            return False
-        return any(role.id == role_id for role in user.roles)
+        return is_admin(interaction, self.bot.settings)
 
     def _can_manage(self, interaction: discord.Interaction, game: Game) -> bool:
         return interaction.user.id == game.host_id or self._is_admin_member(interaction)

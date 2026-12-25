@@ -193,6 +193,7 @@ def test_settings_from_env_with_values() -> None:
             "OPENDOTA_API_KEY": "od-key",
             "PATCH_CHANNEL_ID": "123456",
             "ADMIN_ROLE_ID": "654321",
+            "ADMIN_USER_ID": "987654321",
             "TIMEZONE": "UTC",
             "LLM_API_KEY": "llm-key",
             "PATCH_NOTIFY_ON_FIRST_RUN": "true",
@@ -206,6 +207,7 @@ def test_settings_from_env_with_values() -> None:
     assert settings.opendota_daily_limit == 50000
     assert settings.patch_channel_id == 123456
     assert settings.admin_role_id == 654321
+    assert settings.admin_user_id == 987654321
     assert settings.patch_notify_on_first_run is True
     assert settings.http_max_attempts == 5
     assert settings.tzinfo.key == "UTC"
@@ -216,6 +218,7 @@ def test_settings_from_env_with_values() -> None:
     [
         ({"DISCORD_TOKEN": "x", "PATCH_CHANNEL_ID": "abc"}, "PATCH_CHANNEL_ID"),
         ({"DISCORD_TOKEN": "x", "ADMIN_ROLE_ID": "-1"}, "ADMIN_ROLE_ID"),
+        ({"DISCORD_TOKEN": "x", "ADMIN_USER_ID": "0"}, "ADMIN_USER_ID"),
         ({"DISCORD_TOKEN": "x", "TIMEZONE": "Mars/Olympus"}, "TIMEZONE"),
     ],
 )

@@ -424,6 +424,7 @@ class Settings:
     stratz_token: str | None = None
     patch_channel_id: int | None = None
     admin_role_id: int | None = None
+    admin_user_id: int | None = None
 
     llm_api_key: str | None = None
     llm_base_url: str = DEFAULT_LLM_BASE_URL
@@ -470,6 +471,8 @@ class Settings:
             raise ValueError("PATCH_CHANNEL_ID должен быть положительным числом или пустым")
         if self.admin_role_id is not None and self.admin_role_id <= 0:
             raise ValueError("ADMIN_ROLE_ID должен быть положительным числом или пустым")
+        if self.admin_user_id is not None and self.admin_user_id <= 0:
+            raise ValueError("ADMIN_USER_ID должен быть положительным числом или пустым")
 
     @classmethod
     def from_env(
@@ -502,6 +505,7 @@ class Settings:
             stratz_token=_env_value(env, "STRATZ_TOKEN"),
             patch_channel_id=_env_int(env, "PATCH_CHANNEL_ID", None),
             admin_role_id=_env_int(env, "ADMIN_ROLE_ID", None),
+            admin_user_id=_env_int(env, "ADMIN_USER_ID", None),
             llm_api_key=_env_value(env, "LLM_API_KEY"),
             llm_base_url=(_env_value(env, "LLM_BASE_URL") or DEFAULT_LLM_BASE_URL).rstrip("/"),
             llm_model=_env_value(env, "LLM_MODEL") or DEFAULT_LLM_MODEL,

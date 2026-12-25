@@ -37,6 +37,7 @@ from services.analytics import (
 from services.runes import plan_timer_tick
 from utils.embeds import info_embed, success_embed
 from utils.errors import UserError
+from utils.permissions import is_admin
 from utils.text import format_discord_timestamp, format_percent, truncate
 
 if TYPE_CHECKING:
@@ -129,16 +130,7 @@ class AssistantCog(commands.Cog):
     # ------------------------------------------------------------------
 
     def _is_admin(self, interaction: discord.Interaction) -> bool:
-        user = interaction.user
-        guild = interaction.guild
-        if not isinstance(user, discord.Member) or guild is None:
-            return False
-        if guild.owner_id == user.id or user.guild_permissions.administrator:
-            return True
-        role_id = self.bot.settings.admin_role_id
-        if role_id is None:
-            return False
-        return any(role.id == role_id for role in user.roles)
+        return is_admin(interaction, self.bot.settings)
 
     def _can_control_timer(self, interaction: discord.Interaction, started_by: int | None) -> bool:
         if started_by is None or started_by == interaction.user.id:
